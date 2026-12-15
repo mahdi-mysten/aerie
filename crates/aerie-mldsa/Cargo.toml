@@ -50,6 +50,11 @@ shake = { workspace = true }
 spongefish = { workspace = true, features = ["yolocrypto"] }
 tracing = { workspace = true }
 
+[package.metadata.cargo-machete]
+# The verifier's stage spans come from `aerie_falcon_statement::staged!`, which expands
+# to `tracing` paths inside this crate.
+ignored = ["tracing"]
+
 [lints.rust]
 unsafe_code = "forbid"
 
