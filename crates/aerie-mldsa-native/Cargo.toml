@@ -1,0 +1,32 @@
+[package]
+name = "aerie-mldsa-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "Aerie decodes ML-DSA-44 and ML-DSA-65 records and derives the exact verification witness."
+
+[features]
+# Honest fixtures and the differential oracle from the Mysten mldsa-native wrapper.
+signer = ["dep:mysten-mldsa-native-rs"]
+
+[dependencies]
+mysten-mldsa-native-rs = { workspace = true, optional = true }
+sha3-legacy = { workspace = true }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+similar_names = "allow"
+many_single_char_names = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -101,10 +101,45 @@ jobs:
           cargo test --release --locked -p aerie-pcs-config --no-default-features
           --test schedule_catalog_regen -- --ignored --exact verify_shard --nocapture
 
+  # The ML-DSA family `aerie_fp64_signed_width4_mldsa` (specs/mldsa.md
+  # Section 7) holds eight single-group rows, four per parameter set, and has
+  # its own regeneration
+  # test. The non-ignored test binds the checked-in artifact to its preset
+  # without planning; `regenerate` then re-plans every row and rewrites the
+  # artifact, so a byte difference against the checkout is planner or policy
+  # drift, exactly what the Falcon shards detect row by row.
+  aerie-pcs-config-mldsa:
+    needs: changes
+    if: needs.changes.outputs.required == 'true'
+    name: Verify aerie-pcs-config ML-DSA catalog
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          cache: false
+      # Same dependency graph as the Falcon shards; shard 0 saves the cache.
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: catalog-drift-aerie-pcs-config
+          save-if: false
+      - name: Check ML-DSA catalog coverage
+        run: >-
+          cargo test --release --locked -p aerie-pcs-config --no-default-features
+          --test mldsa_catalog_regen
+      - name: Regenerate the ML-DSA catalog and compare with the checkout
+        run: |
+          set -euo pipefail
+          cargo test --release --locked -p aerie-pcs-config --no-default-features \
+            --test mldsa_catalog_regen -- --ignored --exact regenerate --nocapture
+          git diff --exit-code -- \
+            crates/aerie-pcs-config/src/schedules/aerie_fp64_signed_width4_mldsa.aks
+
   catalog-drift:
     name: Catalog drift
     if: always()
-    needs: [changes, aerie-pcs-config]
+    needs: [changes, aerie-pcs-config, aerie-pcs-config-mldsa]
     runs-on: ubuntu-latest
     steps:
       - name: Require every catalog shard to pass
@@ -112,14 +147,18 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           REQUIRED: ${{ needs.changes.outputs.required }}
           SHARDS: ${{ needs.aerie-pcs-config.result }}
+          MLDSA: ${{ needs.aerie-pcs-config-mldsa.result }}
         run: |
           set -euo pipefail
           test "$CHANGES" = success
           if [ "$REQUIRED" = false ]; then
             echo "No catalog inputs changed"
             test "$SHARDS" = skipped
+            test "$MLDSA" = skipped
             exit 0
           fi
           test "$REQUIRED" = true
           echo "aerie-pcs-config catalog shards: $SHARDS"
           test "$SHARDS" = success
+          echo "aerie-pcs-config ML-DSA catalog: $MLDSA"
+          test "$MLDSA" = success

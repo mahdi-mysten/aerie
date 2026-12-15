@@ -15,10 +15,24 @@ default = ["parallel"]
 internals = ["aerie-falcon/internals"]
 pcs-bench = ["parallel", "dep:postcard", "dep:serde"]
 honest-vectors = ["aerie-falcon-witness/honest-vectors"]
+# Prover of the experimental ML-DSA-44 and ML-DSA-65 aggregate of specs/mldsa.md; the
+# verifier and the shared protocol are the `aerie-mldsa` crate. It reuses the Falcon
+# digit kernels, which aerie-falcon exports only under `internals`; its tests take their
+# honest fixtures from `aerie-mldsa-native/signer`.
+mldsa = [
+  "aerie-falcon/internals",
+  "dep:aerie-mldsa",
+  "aerie-mldsa/prover",
+  "dep:aerie-mldsa-native",
+]
+# The ML-DSA prover with the honest fixtures of the Mysten wrapper, for the
+# fuzz-seed generator.
+mldsa-fixtures = ["mldsa", "aerie-mldsa-native/signer"]
 parallel = [
   "dep:rayon",
   "aerie-falcon/parallel",
   "aerie-falcon-witness/parallel",
+  "aerie-mldsa?/parallel",
   "akita-pcs/parallel",
   "akita-verifier/parallel",
   "akita-zk-prover/parallel",
@@ -31,6 +45,8 @@ aerie-falcon = { workspace = true }
 aerie-falcon-witness = { workspace = true }
 aerie-falcon-statement = { workspace = true }
 aerie-falcon-native = { workspace = true }
+aerie-mldsa = { workspace = true, optional = true }
+aerie-mldsa-native = { workspace = true, optional = true }
 akita-algebra = { workspace = true }
 akita-config = { workspace = true }
 akita-error = { workspace = true }
@@ -107,6 +123,11 @@ required-features = ["internals"]
 [[test]]
 name = "adversarial"
 required-features = ["internals"]
+
+[[example]]
+name = "generate_mldsa_fuzz_seeds"
+path = "examples/generate_mldsa_fuzz_seeds.rs"
+required-features = ["mldsa-fixtures"]
 
 [[example]]
 name = "generate_wire_fuzz_seeds"

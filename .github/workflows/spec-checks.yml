@@ -46,6 +46,9 @@ jobs:
         run: python3 specs/scripts/falcon_composition_ledger.py
       - name: MSIS re-anchored certification audit
         run: python3 specs/scripts/falcon_msis_audit.py
+      # ML-DSA PIOP work plan and catalog audit (specs/mldsa-ledger.md).
+      - name: ML-DSA ledger
+        run: python3 specs/scripts/mldsa_ledger.py --check
       - name: Falcon-1024 parameter checks
         run: python3 specs/scripts/falcon_1024_parameter_checks.py
       - name: Falcon-1024 composition ledger

@@ -12,6 +12,15 @@ Each signature in a batch keeps its own public key, salt and message. One
 proof covers one parameter set; Falcon-512 and Falcon-1024 signatures cannot
 be mixed.
 
+An experimental ML-DSA-44 and ML-DSA-65 aggregate, specified in
+[`specs/mldsa.md`](specs/mldsa.md), exists as the verifier crate `aerie-mldsa`,
+the `mldsa` feature of `aerie-prover` and the `mldsa-bench` feature of the
+benchmark harness. It proves
+exact FIPS 204 verification for up to 256 signatures and reveals each record's
+`w1` (704 or 768 bytes) in the proof. Its soundness accounting and open obligations are in
+[`specs/mldsa-ledger.md`](specs/mldsa-ledger.md); it has no frozen wire format, no
+external review, and it is not part of the `aerie` facade.
+
 The paper, [*Aerie: Efficient Aggregation of Falcon Signatures*](paper/aerie.pdf),
 describes the protocol, proves its security and reports the measurements
 below.
@@ -244,6 +253,8 @@ the open obligations.
 | `crates/aerie-falcon-native` | Falcon encodings and public `HashToPoint` preprocessing |
 | `crates/aerie-falcon-statement` | Public statements, metadata, shared errors and checked framing |
 | `crates/aerie-falcon-witness` | Validated native arithmetic, witness preparation and fixtures |
+| `crates/aerie-mldsa-native` | ML-DSA-44 and ML-DSA-65 encodings, native verification and the exact witness of the experimental aggregate |
+| `crates/aerie-mldsa` | Verifier, statement, transcript and wire format of the experimental ML-DSA aggregate, with no prover in its build |
 | `crates/aerie-pcs-config` | Akita commitment presets and fold-schedule catalogs |
 | `crates/aerie-keccak`, `crates/aerie-simd` | Keccak backends and SIMD kernels |
 | `crates/aerie-invariants` | Cross-crate and adversarial tests (unpublished) |

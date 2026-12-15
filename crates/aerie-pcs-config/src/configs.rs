@@ -33,6 +33,18 @@ pub struct Fp64SignedWidth14;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Fp64SignedWidth4;
 
+/// Fp64 preset for the ML-DSA digit tables (`specs/mldsa.md` Section 7).
+///
+/// The planner policy is [`Fp64SignedWidth4`]'s; only the family name and the
+/// shipped rows differ. The ML-DSA prover commits all digit tables of a
+/// batch as one group opened at one point: 114 tables for ML-DSA-44 and 166
+/// for ML-DSA-65. Its catalog holds the single-group `(nv, 114)` and
+/// `(nv, 166)` rows for `nv = 13..=16` (padded batches of 32 through 256
+/// records) that the Falcon width-4 catalog never needs, and keeping them in
+/// their own family leaves the audited Falcon artifacts untouched.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fp64SignedWidth4Mldsa;
+
 macro_rules! impl_aerie_preset {
     ($cfg:ty, $log_commit_bound:expr, $table:ident, $inner_basis_range:expr) => {
         impl $cfg {
@@ -129,6 +141,12 @@ impl_aerie_preset!(
     Dense::inner_basis_range()
 );
 impl_aerie_preset!(Fp64SignedWidth4, 4, aerie_fp64_signed_width4, (4, 4));
+impl_aerie_preset!(
+    Fp64SignedWidth4Mldsa,
+    4,
+    aerie_fp64_signed_width4_mldsa,
+    (4, 4)
+);
 
 #[cfg(all(test, feature = "schedules-fp64-aerie"))]
 mod tests {
@@ -206,6 +224,52 @@ mod tests {
             Fp64SignedWidth4::commitment_profile(layout).expect("native source-group producer row");
         assert_eq!(profile.group, layout);
     }
+
+    /// `specs/mldsa.md` Section 7: one group of width-4 digit tables per
+    /// parameter set (114 for ML-DSA-44, 166 for ML-DSA-65) and padded
+    /// record count, `nv = 13..=16`, with no precommitted producers, and a
+    /// setup sized from the catalog for the largest row of each set.
+    #[test]
+    fn mldsa_catalog_holds_the_single_group_rows_of_both_sets() {
+        const TABLES: [usize; 2] = [114, 166];
+        let catalog = Fp64SignedWidth4Mldsa::catalog().expect("mldsa catalog");
+        assert_eq!(catalog.len(), 8);
+        let mut rows_seen = Vec::new();
+        for row in catalog.rows() {
+            let profiles = row.profiles();
+            assert_eq!(
+                profiles.precommitteds,
+                [] as [akita_params::GroupCommitPhaseParams; 0]
+            );
+            let group = profiles.final_group.group;
+            assert!(TABLES.contains(&group.num_polynomials()), "row {group:?}");
+            assert!((13..=16).contains(&group.num_vars()), "row {group:?}");
+            rows_seen.push((group.num_polynomials(), group.num_vars()));
+            let digits = profiles.final_group.inner.digits;
+            assert_eq!(
+                (digits.log_basis, digits.num_digits),
+                (4, 1),
+                "row {group:?}"
+            );
+        }
+        rows_seen.sort_unstable();
+        let expected: Vec<(usize, usize)> = TABLES
+            .into_iter()
+            .flat_map(|tables| (13..=16).map(move |num_vars| (tables, num_vars)))
+            .collect();
+        assert_eq!(rows_seen, expected);
+        for (tables, num_vars) in expected {
+            let layout = PolynomialGroupLayout::new(num_vars, tables);
+            let profile =
+                Fp64SignedWidth4Mldsa::commitment_profile(layout).expect("mldsa producer row");
+            assert_eq!(profile.group, layout);
+        }
+        for tables in TABLES {
+            let requirements = akita_config::SetupRequirements::from_catalog(catalog, 16, tables)
+                .expect("mldsa setup requirements for nv = 16");
+            assert!(requirements.prefix_slot_ids().is_empty(), "{tables} tables");
+        }
+    }
 }
 
 #[cfg(all(test, not(feature = "schedules-fp64-aerie")))]
@@ -243,6 +307,32 @@ mod source_width_tests {
         }
         assert_eq!(Fp64SignedWidth14::opening_basis_range(), (3, 6));
         assert_eq!(Fp64SignedWidth4::opening_basis_range(), (3, 6));
+    }
+
+    /// The ML-DSA preset is the width-4 policy under its own family name, so
+    /// its rows are planned and audited exactly as the Falcon width-4 rows.
+    #[test]
+    fn mldsa_preset_shares_the_width4_policy() {
+        assert_eq!(
+            akita_schedules::policy_digest(&akita_config::policy_of::<Fp64SignedWidth4Mldsa>(
+                akita_params::ChunkedWitnessCfg::default_non_chunked()
+            )),
+            akita_schedules::policy_digest(&akita_config::policy_of::<Fp64SignedWidth4>(
+                akita_params::ChunkedWitnessCfg::default_non_chunked()
+            ))
+        );
+        assert_eq!(
+            Fp64SignedWidth4Mldsa::committed_source_contract().expect("mldsa contract"),
+            Fp64SignedWidth4::committed_source_contract().expect("width4 contract")
+        );
+        assert_eq!(
+            Fp64SignedWidth4Mldsa::schedule_family_name(),
+            "aerie_fp64_signed_width4_mldsa"
+        );
+        assert_ne!(
+            Fp64SignedWidth4Mldsa::schedule_family_name(),
+            Fp64SignedWidth4::schedule_family_name()
+        );
     }
 
     #[cfg(feature = "schedules-fp64-aerie")]

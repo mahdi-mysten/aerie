@@ -24,7 +24,12 @@ Use `cargo test -p <crate>` for focused iteration, for example
 `cargo test -p aerie-falcon-witness` for native verification and witness construction, or
 `cargo test -p aerie-pcs-config` for PCS presets and catalogs. Use
 `cargo test -p aerie-prover --features internals` for producer-backed protocol
-tests and `cargo test -p aerie-falcon` for common protocol and verifier math. CI uses
+tests and `cargo test -p aerie-falcon` for common protocol and verifier math. The
+experimental ML-DSA-44 and ML-DSA-65 aggregate is behind feature gates: use
+`cargo test -p aerie-mldsa-native --features signer` for its native layer,
+`cargo test -p aerie-mldsa --features prover,parallel` for its transcript and
+`cargo test -p aerie-prover --release --features mldsa,aerie-mldsa-native/signer mldsa`
+for its protocol tests; `crates/aerie-mldsa/fuzz` holds its fuzz targets. CI uses
 cargo-nextest and also checks feature variants and explicitly ignored large tests; see the exact commands in
 [the Rust workflow](.github/workflows/rust.yml).
 
@@ -73,6 +78,24 @@ For profiling, add `profiling` to the feature list and pass `--profile` after `-
 Record the machine, parameter set, batch size, features, and fixture source with
 performance results. Do not present synthetic relation-positive rows as a
 production aggregate-signature benchmark.
+
+The [ML-DSA harness](crates/aerie-bench/benches/mldsa.rs) measures the experimental
+ML-DSA-44 and ML-DSA-65 aggregate of [`specs/mldsa.md`](specs/mldsa.md) the same way:
+
+```sh
+cargo bench --locked -p aerie-bench --features mldsa-bench --bench mldsa -- 8
+```
+
+The positional arguments are live batch sizes from 1 to 256, the record cap of the
+ML-DSA catalog; omitting them runs `8 128 256`. `mldsa44` or `mldsa65` selects one
+parameter set; with neither, both run. Honest fixtures are signatures from the Mysten `mldsa-native` wrapper (`aerie-mldsa-native/signer`,
+seeded keys and hedging randomness, distinct messages), cached under
+`target/honest-fixtures/` and checked through the wrapper before anything is timed.
+Each row reports the Section 10 columns, with verification from raw public keys and
+from a `SignerSet`. The proof shows the exact FIPS 204 Algorithm 3 statement for
+every record and reveals each record's `w1`; the aggregate is a prototype with no
+soundness ledger and no frozen wire, so report its rows as such and not beside the
+Falcon results as a production benchmark.
 
 ## Pull requests
 
