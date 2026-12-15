@@ -1,5 +1,13 @@
 //! Falcon aggregate proving over verifier-safe common protocol support.
 pub(crate) use aerie_falcon::error;
+// Both ML-DSA roots compile `mldsa/` on purpose, once per parameter set;
+// `duplicate_mod` is allowed for these two modules only.
+#[cfg(feature = "mldsa")]
+#[allow(clippy::duplicate_mod)]
+pub mod mldsa44;
+#[cfg(feature = "mldsa")]
+#[allow(clippy::duplicate_mod)]
+pub mod mldsa65;
 pub(crate) mod protocol;
 pub(crate) mod substrate;
 pub use aerie_falcon::protocol::pcs::aggregate_zk::{

@@ -1649,3 +1649,50 @@ fn check_ledger_family<C: CommitmentConfig>(
         );
     }
 }
+
+// ML-DSA audit export (`specs/mldsa-ledger.md`). The ML-DSA family is planned
+// by its own harness, `mldsa_catalog_regen.rs`; its audit is written here so
+// it comes from the same writer, in the same schema, as the Falcon audit.
+
+const MLDSA_FAMILY: &str = "aerie_fp64_signed_width4_mldsa";
+
+fn mldsa_audit_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../specs/scripts/mldsa_pcs_catalog_audit.json")
+}
+
+fn mldsa_catalog_audit_report() -> serde_json::Value {
+    let artifact =
+        std::fs::read(output_dir().join(format!("{MLDSA_FAMILY}.aks"))).expect("mldsa artifact");
+    let catalog = TrustedScheduleCatalog::<
+        aerie_pcs_config::configs::Fp64SignedWidth4Mldsa,
+    >::from_artifact_bytes(&artifact, ChunkedWitnessCfg::default_non_chunked())
+    .expect("mldsa audit catalog");
+    serde_json::json!({
+        "schema": "aerie-pcs-catalog-audit-v1",
+        "akita_revision": audit_akita_revision(),
+        "families": [audited_family(MLDSA_FAMILY, &catalog)],
+    })
+}
+
+#[test]
+#[ignore = "rewrites specs/scripts/mldsa_pcs_catalog_audit.json"]
+fn regenerate_mldsa_catalog_audit() {
+    let path = mldsa_audit_path();
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&mldsa_catalog_audit_report()).expect("serialize mldsa audit"),
+    )
+    .unwrap_or_else(|error| panic!("write mldsa audit {}: {error}", path.display()));
+    println!("wrote catalog audit {}", path.display());
+}
+
+/// The ML-DSA ledger consumes the schedules the runtime consumes.
+#[test]
+fn mldsa_ledger_audit_matches_catalog() {
+    assert_eq!(
+        serde_json::to_vec(&mldsa_catalog_audit_report()).expect("serialize rebuilt audit"),
+        std::fs::read(mldsa_audit_path()).expect("checked-in ML-DSA ledger audit"),
+        "the checked-in ML-DSA audit is stale: rerun regenerate_mldsa_catalog_audit",
+    );
+}

@@ -24,7 +24,9 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 
 fn main() {
     rerun_if_exists(Path::new("build.rs"));
-    if env::var_os("CARGO_FEATURE_FALCON_BENCH").is_none() {
+    if env::var_os("CARGO_FEATURE_FALCON_BENCH").is_none()
+        && env::var_os("CARGO_FEATURE_MLDSA_BENCH").is_none()
+    {
         return;
     }
     println!("cargo:rerun-if-env-changed=RUSTC");

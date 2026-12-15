@@ -1,0 +1,68 @@
+[package]
+name = "aerie-mldsa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+description = "Verifier and common protocol of the experimental Aerie ML-DSA aggregate."
+
+[features]
+default = []
+# Unsupported internal API: the protocol modules, for the prover crate, the
+# fuzz targets and adversarial tests.
+internals = []
+# The prover's transcript role (nonce search) on top of the internals, for
+# `aerie-prover`. A verifier build leaves it off.
+prover = [
+  "internals",
+  "jolt-transcript/prover-entropy",
+  "jolt-transcript/prover-grinding",
+]
+parallel = [
+  "dep:rayon",
+  "aerie-falcon/parallel",
+  "akita-verifier/parallel",
+  "jolt-field/parallel",
+]
+
+[dependencies]
+# The Falcon digit kernels, transcript backend and zero extension this
+# protocol reuses are exported by aerie-falcon only under `internals`.
+aerie-falcon = { workspace = true, features = ["internals"] }
+aerie-falcon-statement = { workspace = true }
+aerie-mldsa-native = { workspace = true }
+aerie-pcs-config = { workspace = true }
+akita-config = { workspace = true }
+akita-error = { workspace = true }
+akita-params = { workspace = true }
+akita-serialization = { workspace = true }
+akita-transcript = { workspace = true }
+akita-types = { workspace = true }
+akita-verifier = { workspace = true }
+jolt-field = { workspace = true }
+jolt-transcript = { workspace = true }
+rayon = { workspace = true, optional = true }
+shake = { workspace = true }
+spongefish = { workspace = true, features = ["yolocrypto"] }
+tracing = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+many_single_char_names = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+type_complexity = "allow"
+items_after_statements = "allow"

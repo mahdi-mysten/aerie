@@ -370,6 +370,81 @@ jobs:
       - name: cargo test -p aerie-prover --lib -- --ignored
         run: cargo test --locked -p aerie-prover --lib --profile ci -- --ignored
 
+  # The experimental ML-DSA-44 and ML-DSA-65 aggregate of specs/mldsa.md sits behind
+  # features that no workspace-wide invocation enables: aerie-prover's
+  # `mldsa`, aerie-mldsa-native's `signer` (the Mysten mldsa-native wrapper
+  # that signs the honest fixtures and serves as the differential oracle) and
+  # aerie-bench's `mldsa-bench`. The verifier crate aerie-mldsa is checked in
+  # its default verifier-only build, with its internals and with the prover's
+  # transcript role. Clippy runs pedantic under the global
+  # `-D warnings`; the tests use the ci profile like the workspace suite; the
+  # harness smoke test proves one record per parameter set and checks that a batch above the
+  # 256-record catalog cap is rejected with the usage exit code.
+  mldsa:
+    needs: changes
+    if: needs.changes.outputs.required == 'true'
+    name: Experimental ML-DSA aggregate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          components: clippy
+          cache: false
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          shared-key: ci-tests-mldsa
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@1168f6810a3cb30a3514bf5756a3b7f0422c6df8 # v2.87.28
+        with:
+          tool: cargo-nextest
+      - name: cargo clippy -p aerie-mldsa-native --features signer
+        run: cargo clippy -p aerie-mldsa-native --all-targets --locked --features signer
+      - name: cargo clippy -p aerie-mldsa (verifier-only, internals, prover role)
+        run: |
+          set -euo pipefail
+          cargo clippy -p aerie-mldsa --all-targets --locked
+          cargo clippy -p aerie-mldsa --all-targets --locked --features internals
+          cargo clippy -p aerie-mldsa --all-targets --locked --features prover,parallel
+      - name: cargo clippy -p aerie-prover --features mldsa,aerie-mldsa-native/signer
+        run: |
+          set -euo pipefail
+          cargo clippy -p aerie-prover --all-targets --locked \
+            --features mldsa,aerie-mldsa-native/signer
+          cargo clippy -p aerie-prover --all-targets --locked --no-default-features \
+            --features mldsa,aerie-mldsa-native/signer
+      - name: cargo clippy -p aerie-bench --features mldsa-bench
+        run: cargo clippy -p aerie-bench --all-targets --locked --features mldsa-bench
+      - name: Test aerie-mldsa-native against the wrapper oracle
+        run: >-
+          cargo nextest run --locked -p aerie-mldsa-native --features signer
+          --profile ci --cargo-profile ci --no-tests=fail
+      - name: Test the aerie-mldsa transcript and work plan
+        run: >-
+          cargo nextest run --locked -p aerie-mldsa --features prover,parallel
+          --profile ci --cargo-profile ci --no-tests=fail
+      - name: Test the aerie-prover ML-DSA module
+        run: >-
+          cargo nextest run --locked -p aerie-prover --lib
+          --features mldsa,aerie-mldsa-native/signer
+          --profile ci --cargo-profile ci --no-tests=fail mldsa
+      - name: Smoke test the ML-DSA benchmark harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo build --locked -p aerie-bench --bench mldsa --features mldsa-bench \
+            --profile ci --message-format=json > "$RUNNER_TEMP/mldsa-bench-build.jsonl"
+          binary="$(jq -r 'select(.reason == "compiler-artifact")
+            | select(.target.name == "mldsa") | .executable // empty' \
+            "$RUNNER_TEMP/mldsa-bench-build.jsonl" | tail -1)"
+          test -x "$binary"
+          "$binary" 1
+          set +e
+          "$binary" 257
+          status=$?
+          set -e
+          test "$status" -eq 2
+
   test-workspace:
     name: Test workspace
     runs-on: ubuntu-latest

@@ -27,6 +27,14 @@ honest-vectors = [
   "aerie-falcon-witness/honest-vectors",
   "aerie-prover/honest-vectors",
 ]
+# Experimental ML-DSA-44 and ML-DSA-65 aggregate of specs/mldsa.md; honest fixtures come
+# from the Mysten wrapper behind `aerie-mldsa-native/signer`.
+mldsa-bench = [
+  "parallel",
+  "aerie-prover/mldsa",
+  "dep:aerie-mldsa-native",
+  "aerie-mldsa-native/signer",
+]
 # Off by default: tracing profiles for the benchmark harness.
 profiling = ["dep:aerie-profiling"]
 # Off by default: dhat heap profiles for `--heap-profile=prove|verify`.
@@ -37,6 +45,7 @@ aerie-falcon = { workspace = true }
 aerie-prover = { workspace = true }
 aerie-falcon-native = { workspace = true }
 aerie-falcon-witness = { workspace = true }
+aerie-mldsa-native = { workspace = true, optional = true }
 aerie-keccak = { workspace = true }
 aerie-simd = { workspace = true }
 rayon = { workspace = true }
@@ -63,3 +72,9 @@ name = "falcon"
 path = "benches/falcon.rs"
 harness = false
 required-features = ["falcon-bench"]
+
+[[bench]]
+name = "mldsa"
+path = "benches/mldsa.rs"
+harness = false
+required-features = ["mldsa-bench"]

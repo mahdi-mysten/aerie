@@ -41,6 +41,7 @@ jobs:
         crate:
           - aerie-falcon-native
           - aerie-falcon
+          - aerie-mldsa
     name: Fuzz ${{ matrix.crate }}
     concurrency:
       group: fuzz-crates-${{ github.head_ref || github.ref }}-${{ matrix.crate }}
